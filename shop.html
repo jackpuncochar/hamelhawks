@@ -20,6 +20,15 @@
     <script src="https://js.stripe.com/v3/"></script> <!-- Stripe JS -->
     <link href="./resources/css/main.css" type="text/css" rel="stylesheet">
     <link rel="preload" href="./resources/images/100 Year Anniversary Logo.png" as="image">
+    <style>
+        .shop-maintenance-active .shop-container { min-height: 60vh; display: grid; place-items: center; padding: 3rem 1.25rem; }
+        .shop-maintenance { width: min(100%, 36rem); text-align: center; padding: 3rem 2rem; background: #fff; border-radius: 1rem; box-shadow: 0 12px 36px rgba(8, 38, 81, .12); }
+        .shop-maintenance-logo { width: min(12rem, 60%); height: auto; margin-bottom: 1.5rem; }
+        .shop-maintenance-eyebrow { margin: 0 0 .5rem; color: #4169e1; font-weight: 700; letter-spacing: .12em; }
+        .shop-maintenance h1 { margin: 0 0 1rem; color: #082651; }
+        .shop-maintenance p:not(.shop-maintenance-eyebrow) { color: #4c5563; line-height: 1.6; }
+        .shop-maintenance-home { display: inline-block; margin-top: 1rem; padding: .8rem 1.2rem; border-radius: .5rem; background: #082651; color: #fff; text-decoration: none; }
+    </style>
 </head>
 <body>
     <header class="header">
