@@ -110,6 +110,12 @@ async function validateWithUSPS(address) {
     return true;
 }
 
+async function createCheckoutFingerprint(payload) {
+    const input = new TextEncoder().encode(JSON.stringify(payload));
+    const digest = await crypto.subtle.digest('SHA-256', input);
+    return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
 function getOrCreateAttemptKey(fingerprint) {
     // Reuse a key only while the order payload stays exactly the same.
     const KEY_NAME = 'checkout_attempt_v2';
@@ -526,7 +532,7 @@ async function checkout(event) {
         const total = subtotal + effectiveShippingCost;
         const amount = Math.round(total * 100);
 
-        const checkoutFingerprint = JSON.stringify({
+        const checkoutFingerprint = await createCheckoutFingerprint({
             amount,
             items: updatedCart.map(item => ({
                 variantId: item.syncVariantId ?? item.productVariantId,
