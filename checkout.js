@@ -555,7 +555,7 @@ async function checkout(event) {
             // Payment went through
             clearErrors(); // hide error div
             // Proceed with post-payment logic
-            showSuccess('general-error', 'Payment successful! Redirecting...');
+            showSuccess('general-error', 'Payment authorized. Completing your order...');
         } else {
             // Any other status can be treated as a real error
             showError('card-error', `Payment failed with status: ${result.paymentIntent.status}`);
@@ -581,7 +581,9 @@ async function checkout(event) {
 
         if (!orderResponse.ok) {
             const orderError = await orderResponse.json();
-            showError('general-error', `Order error: ${orderError.error || 'Failed to process order'} You were not charged.`);
+            const detail = orderError.detail?.message || orderError.error || 'Failed to process order';
+            console.error('Order request failed:', orderResponse.status, orderError);
+            showError('general-error', `Order error: ${detail}. Check payment status before retrying.`);
             resetButton();
             return;
         }
