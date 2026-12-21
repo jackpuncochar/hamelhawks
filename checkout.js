@@ -1,9 +1,8 @@
 import { fetchProductsData, fetchShippingRates, updateCartPrices } from './utils.js';
-import { API_BASE_URL } from './config.js';
+import { API_BASE_URL, STRIPE_PUBLISHABLE_KEY } from './config.js';
 import { initAutocomplete } from './autocomplete.js';
 
-const stripe = Stripe('pk_live_51R9ntrJZJy0o2UfjZhZT1KKyUY8vNQ1yGNHN52i4Qh0gErkzjtLN32qIfZtSi3L1owoirPmeC01PAEquWpUfas2o00Q2FaCEc3');
-// const stripe = Stripe('pk_test_51R9ntrJZJy0o2UfjrAQ196Owg4xFmvpoIewsSmGlEKPkp6GbNR8ljj5d2z3suvn1CWZozpkC8WIbt2HsX5WtEtTh00XTjDVrD6');
+const stripe = Stripe(STRIPE_PUBLISHABLE_KEY);
 const elements = stripe.elements();
 // Create card Elements
 const cardNumber = elements.create('cardNumber');
@@ -522,7 +521,11 @@ async function checkout(event) {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ amount, idempotency_key: idempotencyKey })
         });
-        const { clientSecret, paymentIntentId } = await paymentResponse.json();
+        const paymentData = await paymentResponse.json();
+        if (!paymentResponse.ok || !paymentData.clientSecret || !paymentData.paymentIntentId) {
+            throw new Error(paymentData.error || 'Unable to start payment. Please try again.');
+        }
+        const { clientSecret, paymentIntentId } = paymentData;
 
         const result = await stripe.confirmCardPayment(clientSecret, {
             payment_method: {
@@ -557,6 +560,7 @@ async function checkout(event) {
             // Any other status can be treated as a real error
             showError('card-error', `Payment failed with status: ${result.paymentIntent.status}`);
             resetButton();
+            return;
         }
 
         const orderPayload = {
@@ -592,7 +596,8 @@ async function checkout(event) {
         clearAttemptKey(); // Clear idempotency key on success
         window.location.href = 'confirmation.html';
     } catch (error) {
-        showError('general-error', 'An unexpected error occurred. Please try again.');
+        console.error('Checkout failed:', error);
+        showError('general-error', error.message || 'An unexpected error occurred. Please try again.');
         resetButton();
     }
 }
