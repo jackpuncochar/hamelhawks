@@ -110,19 +110,30 @@ async function validateWithUSPS(address) {
     return true;
 }
 
-function getOrCreateAttemptKey() {
-    // Store in sessionStorage so it's stable across retries while the tab is open.
-    const KEY_NAME = 'checkout_attempt_key';
-    let k = sessionStorage.getItem(KEY_NAME);
-    if (!k) {
-        // use crypto.randomUUID if available, otherwise fallback
-        k = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : 'id-' + Date.now() + '-' + Math.random().toString(36).slice(2);
-        sessionStorage.setItem(KEY_NAME, k);
+function getOrCreateAttemptKey(fingerprint) {
+    // Reuse a key only while the order payload stays exactly the same.
+    const KEY_NAME = 'checkout_attempt_v2';
+    const stored = sessionStorage.getItem(KEY_NAME);
+
+    if (stored) {
+        try {
+            const attempt = JSON.parse(stored);
+            if (attempt.fingerprint === fingerprint && attempt.key) return attempt.key;
+        } catch {
+            // Replace malformed or legacy session data with a new attempt.
+        }
     }
-    return k;
+
+    const key = (typeof crypto !== 'undefined' && crypto.randomUUID)
+        ? crypto.randomUUID()
+        : 'id-' + Date.now() + '-' + Math.random().toString(36).slice(2);
+    sessionStorage.setItem(KEY_NAME, JSON.stringify({ key, fingerprint }));
+    sessionStorage.removeItem('checkout_attempt_key');
+    return key;
 }
 
 function clearAttemptKey() {
+    sessionStorage.removeItem('checkout_attempt_v2');
     sessionStorage.removeItem('checkout_attempt_key');
 }
 
@@ -515,7 +526,18 @@ async function checkout(event) {
         const total = subtotal + effectiveShippingCost;
         const amount = Math.round(total * 100);
 
-        const idempotencyKey = getOrCreateAttemptKey();
+        const checkoutFingerprint = JSON.stringify({
+            amount,
+            items: updatedCart.map(item => ({
+                variantId: item.syncVariantId ?? item.productVariantId,
+                quantity: item.quantity,
+                price: item.price
+            })),
+            shippingAddress: formData.shippingAddress,
+            billingAddress: formData.billingAddress,
+            email: formData.email
+        });
+        const idempotencyKey = getOrCreateAttemptKey(checkoutFingerprint);
         const paymentResponse = await fetch(`${API_BASE_URL}/api/payment-intent`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
