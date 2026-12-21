@@ -1,6 +1,7 @@
 import { renderVariants, groupVariantsByColorAndSize } from './variants.js';
 import { addToCart } from './cart.js';
 import { API_BASE_URL } from './config.js';
+import { SHOP_MAINTENANCE_MODE } from './shop-maintenance.js';
 
 async function fetchProducts() {
     const response = await fetch(`${API_BASE_URL}/api/products`);
@@ -23,6 +24,22 @@ async function fetchProductDetails() {
 document.addEventListener('DOMContentLoaded', async () => {
     const productsDiv = document.getElementById('products');
     const loadingSpinner = document.getElementById('loading-spinner');
+
+    if (SHOP_MAINTENANCE_MODE) {
+        document.title = 'Shop Temporarily Unavailable | Hamel Hawks';
+        document.body.classList.add('shop-maintenance-active');
+        document.getElementById('cart-icon')?.remove();
+        document.querySelector('.shop-link')?.remove();
+        document.querySelector('.shop-container').innerHTML = `
+            <main class="shop-maintenance" role="status">
+                <img src="./resources/images/100 Year Anniversary Logo.png" alt="Hamel Hawks" class="shop-maintenance-logo">
+                <p class="shop-maintenance-eyebrow">HAMEL HAWKS SHOP</p>
+                <h1>We'll be back soon</h1>
+                <p>Our online shop is temporarily unavailable while we work on checkout. Please check back soon.</p>
+                <a class="shop-maintenance-home" href="/">Return to Hamel Hawks</a>
+            </main>`;
+        return;
+    }
 
     try {
         // Ensure spinner is visible initially
