@@ -555,38 +555,52 @@ async function checkout(event) {
         }
         const { clientSecret, paymentIntentId } = paymentData;
 
-        const result = await stripe.confirmCardPayment(clientSecret, {
-            payment_method: {
-                card: cardNumber,
-                billing_details: {
-                    name: formData.cardName,
-                    address: {
-                        line1: formData.billingAddress.address1,
-                        city: formData.billingAddress.city,
-                        state: formData.billingAddress.state,
-                        postal_code: formData.billingAddress.zip,
-                        country: formData.billingAddress.country_code
-                    },
-                    email: formData.email
-                }
-            }
-        });
-
-        if (result.error) {
-            showError('card-error', result.error.message);
+        // A prior attempt may already have authorized this PaymentIntent before
+        // the order API failed. Reuse that authorization for order processing;
+        // Stripe rejects attaching another payment method in requires_capture.
+        const retrievedIntent = await stripe.retrievePaymentIntent(clientSecret);
+        if (retrievedIntent.error || !retrievedIntent.paymentIntent) {
+            showError('card-error', retrievedIntent.error?.message || 'Unable to check payment status.');
             resetButton();
             return;
         }
 
+        let paymentIntent = retrievedIntent.paymentIntent;
+        if (paymentIntent.status === 'requires_payment_method' || paymentIntent.status === 'requires_confirmation') {
+            const result = await stripe.confirmCardPayment(clientSecret, {
+                payment_method: {
+                    card: cardNumber,
+                    billing_details: {
+                        name: formData.cardName,
+                        address: {
+                            line1: formData.billingAddress.address1,
+                            city: formData.billingAddress.city,
+                            state: formData.billingAddress.state,
+                            postal_code: formData.billingAddress.zip,
+                            country: formData.billingAddress.country_code
+                        },
+                        email: formData.email
+                    }
+                }
+            });
+
+            if (result.error) {
+                showError('card-error', result.error.message);
+                resetButton();
+                return;
+            }
+            paymentIntent = result.paymentIntent;
+        }
+
         // **Check for successful payment**
-        if (result.paymentIntent.status === 'succeeded' || result.paymentIntent.status === 'requires_capture') {
+        if (paymentIntent.status === 'succeeded' || paymentIntent.status === 'requires_capture') {
             // Payment went through
             clearErrors(); // hide error div
             // Proceed with post-payment logic
             showSuccess('general-error', 'Payment authorized. Completing your order...');
         } else {
             // Any other status can be treated as a real error
-            showError('card-error', `Payment failed with status: ${result.paymentIntent.status}`);
+            showError('card-error', `Payment failed with status: ${paymentIntent.status}`);
             resetButton();
             return;
         }
